@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阿波テトリス / AWA TETRIS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Zen+Antique&display=swap');
+
+  :root {
+    --crimson: #C8102E;
+    --gold: #FFD700;
+    --deep-navy: #0A0A1A;
+    --lantern-orange: #FF6B00;
+    --lantern-glow: rgba(255, 107, 0, 0.3);
+    --paper: #FFF8E7;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--deep-navy);
+    font-family: 'Noto Serif JP', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bg-lanterns {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .bg-lantern {
+    position: absolute;
+    width: 18px;
+    height: 28px;
+    border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+    background: radial-gradient(ellipse at 30% 30%, #FFE066, var(--lantern-orange), #8B2500);
+    box-shadow: 0 0 15px var(--lantern-glow), 0 0 30px rgba(255,107,0,0.1);
+    animation: sway 3s ease-in-out infinite;
+  }
+
+  @keyframes sway {
+    0%, 100% { transform: rotate(-5deg); }
+    50% { transform: rotate(5deg); }
+  }
+
+  .title-area {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .title-jp {
+    font-family: 'Zen Antique', serif;
+    font-size: 1.8rem;
+    color: var(--gold);
+    text-shadow: 0 0 20px rgba(255,215,0,0.6), 2px 2px 0 var(--crimson);
+    letter-spacing: 0.3em;
+    animation: titlePulse 2s ease-in-out infinite;
+  }
+
+  .title-en {
+    font-size: 0.65rem;
+    color: rgba(255,215,0,0.6);
+    letter-spacing: 0.4em;
+    margin-top: 2px;
+  }
+
+  @keyframes titlePulse {
+    0%, 100% { text-shadow: 0 0 20px rgba(255,215,0,0.6), 2px 2px 0 var(--crimson); }
+    50% { text-shadow: 0 0 40px rgba(255,215,0,0.9), 2px 2px 0 var(--crimson), 0 0 60px rgba(255,215,0,0.3); }
+  }
+
+  .game-layout {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    position: relative;
+    z-index: 10;
+  }
+
+  .side-panel {
+    width: 110px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .panel-box {
+    background: rgba(10,5,0,0.85);
+    border: 1px solid rgba(255,215,0,0.3);
+    border-radius: 3px;
+    padding: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  .panel-label {
+    font-family: 'Zen Antique', serif;
+    font-size: 0.55rem;
+    color: var(--gold);
+    letter-spacing: 0.15em;
+    margin-bottom: 4px;
+    opacity: 0.8;
+  }
+
+  .panel-value {
+    font-size: 1.3rem;
+    font-weight: 900;
+    color: var(--paper);
+    text-shadow: 0 0 8px rgba(255,255,255,0.3);
+  }
+
+  .game-container {
+    position: relative;
+  }
+
+  #gameCanvas {
+    display: block;
+    border: 2px solid rgba(255,215,0,0.4);
+    box-shadow: 0 0 30px rgba(255,107,0,0.15), inset 0 0 30px rgba(0,0,0,0.5);
+    background: #050510;
+  }
+
+  #nextCanvas {
+    background: #050510;
+    display: block;
+    margin: 0 auto;
+  }
+
+  .dancer { font-size: 1.4rem; text-align: center; display: block; }
+
+  .rhythm-bar {
+    width: 100%;
+    height: 5px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 5px;
+  }
+
+  .rhythm-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--crimson), var(--gold));
+    border-radius: 3px;
+    transition: width 0.1s;
+    box-shadow: 0 0 6px rgba(255,215,0,0.5);
+  }
+
+  .overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(5,2,0,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(3px);
+  }
+
+  .overlay-title {
+    font-family: 'Zen Antique', serif;
+    font-size: 1.6rem;
+    color: var(--gold);
+    text-shadow: 0 0 30px rgba(255,215,0,0.8);
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .overlay-sub {
+    font-size: 0.7rem;
+    color: rgba(255,215,0,0.6);
+    letter-spacing: 0.15em;
+    margin-bottom: 20px;
+    text-align: center;
+    line-height: 2;
+  }
+
+  .start-btn {
+    background: linear-gradient(135deg, var(--crimson), #8B0000);
+    border: 2px solid var(--gold);
+    color: var(--gold);
+    font-family: 'Zen Antique', serif;
+    font-size: 0.9rem;
+    padding: 10px 28px;
+    cursor: pointer;
+    letter-spacing: 0.3em;
+    border-radius: 2px;
+    transition: all 0.2s;
+    animation: btnPulse 1.5s ease-in-out infinite;
+  }
+
+  .start-btn:hover {
+    background: linear-gradient(135deg, #E01030, #AA0000);
+    box-shadow: 0 0 40px rgba(200,16,46,0.7);
+    transform: scale(1.05);
+  }
+
+  @keyframes btnPulse {
+    0%, 100% { box-shadow: 0 0 15px rgba(200,16,46,0.4); }
+    50% { box-shadow: 0 0 35px rgba(200,16,46,0.7), 0 0 50px rgba(255,215,0,0.15); }
+  }
+
+  .controls {
+    font-size: 0.52rem;
+    color: rgba(255,215,0,0.5);
+    line-height: 1.9;
+  }
+
+  .controls span { color: rgba(255,215,0,0.85); font-weight: bold; }
+
+  .combo-display {
+    font-family: 'Zen Antique', serif;
+    font-size: 0.85rem;
+    color: var(--lantern-orange);
+    text-shadow: 0 0 8px rgba(255,107,0,0.7);
+    min-height: 22px;
+    text-align: center;
+  }
+
+  .awa-chars {
+    font-size: 0.5rem;
+    color: rgba(255,107,0,0.4);
+    letter-spacing: 0.1em;
+    text-align: center;
+    animation: scrollChars 10s linear infinite;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  @keyframes scrollChars {
+    0% { transform: translateX(100%); }
+    100% { transform: translateX(-100%); }
+  }
+
+  .clear-flash {
+    position: absolute;
+    left: 0; right: 0;
+    pointer-events: none;
+    background: rgba(255,215,0,0.7);
+    animation: flashAnim 0.3s ease-out forwards;
+    z-index: 50;
+  }
+
+  @keyframes flashAnim {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  .level-up-msg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Zen Antique', serif;
+    font-size: 1.4rem;
+    color: var(--gold);
+    text-shadow: 0 0 20px rgba(255,215,0,0.9);
+    pointer-events: none;
+    animation: levelUpAnim 1s ease-out forwards;
+    z-index: 60;
+    white-space: nowrap;
+  }
+
+  @keyframes levelUpAnim {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -100%) scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-lanterns" id="bgLanterns"></div>
+
+<div class="title-area">
+  <div class="title-jp">阿波テトリス</div>
+  <div class="title-en">AWA TETRIS ～踊る方言～</div>
+</div>
+
+<div class="game-layout">
+  <div class="side-panel">
+    <div class="panel-box">
+      <div class="panel-label">得点 / SCORE</div>
+      <div class="panel-value" id="scoreDisplay">0</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">レベル / LEVEL</div>
+      <div class="panel-value" id="levelDisplay">1</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">ライン / LINES</div>
+      <div class="panel-value" id="linesDisplay">0</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">コンボ / COMBO</div>
+      <div class="combo-display" id="comboDisplay">－</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">踊りリズム</div>
+      <span class="dancer" id="dancerEmoji">🕺</span>
+      <div class="rhythm-bar">
+        <div class="rhythm-fill" id="rhythmFill" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="game-container" id="gameContainer">
+    <canvas id="gameCanvas" width="200" height="400"></canvas>
+    <div class="overlay" id="startOverlay">
+      <div class="overlay-title">阿波テトリス</div>
+      <div class="overlay-sub">
+        ← → ：移動<br>
+        ↑ / Z：回転<br>
+        ↓ ：加速落下<br>
+        Space：即落下<br>
+        <br>
+        踊れ！踊れ！踊らにゃ損！
+      </div>
+      <button class="start-btn" onclick="startGame()">踊り始める！</button>
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <div class="panel-box">
+      <div class="panel-label">NEXT</div>
+      <canvas id="nextCanvas" width="100" height="80"></canvas>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">操作ガイド</div>
+      <div class="controls">
+        <span>←→</span> 移動<br>
+        <span>↑/Z</span> 回転<br>
+        <span>↓</span> 速落<br>
+        <span>SPC</span> 即落<br>
+        <span>P</span> 停止<br>
+      </div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">ハイスコア</div>
+      <div class="panel-value" id="hiScoreDisplay">0</div>
+    </div>
+    <div class="panel-box">
+      <div class="awa-chars">えらいやっちゃ　えらいやっちゃ　ヨイヨイヨイヨイ</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLS = 10, ROWS = 20, BLOCK = 20;
+const COLORS = [null,'#C8102E','#FFD700','#FF6B00','#00897B','#3F51B5','#8B4513','#9C27B0'];
+const DANCER_POSES = ['🕺','💃','🕺','💃','🙌','👏','🎶','🎵'];
+const COMBO_MSGS = ['ヨイ！','えらいやっちゃ！','踊れ！踊れ！','ヨイヨイヨイ！','阿波の踊り！'];
+const SHAPES = [
+  [],
+  [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  [[2,2],[2,2]],
+  [[0,3,0],[3,3,3],[0,0,0]],
+  [[0,4,4],[4,4,0],[0,0,0]],
+  [[5,5,0],[0,5,5],[0,0,0]],
+  [[6,0,0],[6,6,6],[0,0,0]],
+  [[0,0,7],[7,7,7],[0,0,0]],
+];
+
+let board, piece, nextPiece, score, lines, level, gameOver, paused;
+let combo, rhythmBeat, rhythmTimer, dropCounter, dropInterval, lastTime, animFrame;
+let hiScore = parseInt(localStorage.getItem('awaTetrisHi') || '0');
+let dancerIdx = 0;
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const nextCanvas = document.getElementById('nextCanvas');
+const nCtx = nextCanvas.getContext('2d');
+
+function createBgLanterns() {
+  const c = document.getElementById('bgLanterns');
+  for (let i = 0; i < 12; i++) {
+    const l = document.createElement('div');
+    l.className = 'bg-lantern';
+    l.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*85}%;opacity:${0.15+Math.random()*0.25};animation-delay:${Math.random()*3}s;animation-duration:${2.5+Math.random()*2}s;transform:scale(${0.5+Math.random()})`;
+    c.appendChild(l);
+  }
+}
+
+function createBoard() { return Array.from({length:ROWS},()=>Array(COLS).fill(0)); }
+
+function randomPiece() {
+  const type = Math.floor(Math.random()*7)+1;
+  const shape = SHAPES[type].map(r=>[...r]);
+  return {type,shape,x:Math.floor(COLS/2)-Math.floor(shape[0].length/2),y:0};
+}
+
+function isValid(p,dx=0,dy=0,sh=null) {
+  const s=sh||p.shape;
+  for(let r=0;r<s.length;r++)
+    for(let c=0;c<s[r].length;c++) {
+      if(!s[r][c]) continue;
+      const nx=p.x+c+dx,ny=p.y+r+dy;
+      if(nx<0||nx>=COLS||ny>=ROWS) return false;
+      if(ny>=0&&board[ny][nx]) return false;
+    }
+  return true;
+}
+
+function rotate(sh) {
+  const N=sh.length,M=sh[0].length;
+  const rot=Array.from({length:M},()=>Array(N).fill(0));
+  for(let r=0;r<N;r++) for(let c=0;c<M;c++) rot[c][N-1-r]=sh[r][c];
+  return rot;
+}
+
+function ghostY() { let dy=0; while(isValid(piece,0,dy+1)) dy++; return piece.y+dy; }
+
+function lockPiece() {
+  piece.shape.forEach((row,r)=>row.forEach((v,c)=>{if(v&&piece.y+r>=0) board[piece.y+r][piece.x+c]=v;}));
+  const cleared=[];
+  for(let r=ROWS-1;r>=0;r--) if(board[r].every(v=>v)) cleared.push(r);
+  if(cleared.length>0) {
+    combo++;
+    cleared.forEach(r=>{board.splice(r,1);board.unshift(Array(COLS).fill(0));});
+    const pts=[0,100,300,500,800];
+    const bonus=cleared.length>=4?1.5:1;
+    score+=Math.round((pts[cleared.length]||800)*level*bonus*(1+combo*0.1));
+    lines+=cleared.length;
+    level=Math.floor(lines/10)+1;
+    dropInterval=Math.max(100,1000-(level-1)*80);
+    rhythmBeat=Math.min(100,rhythmBeat+cleared.length*25);
+    showCombo(cleared.length);
+    flashLines(cleared);
+  } else { combo=0; }
+  if(score>hiScore){hiScore=score;localStorage.setItem('awaTetrisHi',hiScore);}
+  updateUI();
+  piece=nextPiece; nextPiece=randomPiece();
+  if(!isValid(piece)) triggerGameOver();
+}
+
+function showCombo(n) {
+  const el=document.getElementById('comboDisplay');
+  if(n>=2||combo>=2){
+    const msg=combo>=4?COMBO_MSGS[4]:combo>=3?COMBO_MSGS[3]:combo>=2?COMBO_MSGS[2]:n>=4?COMBO_MSGS[1]:COMBO_MSGS[0];
+    el.textContent=msg;
+    if(combo>=2) showLevelUpMsg(`${combo}コンボ！`);
+    setTimeout(()=>{if(el)el.textContent=combo>0?`×${combo}`:'－';},800);
+  } else {el.textContent='－';}
+}
+
+function flashLines(rows) {
+  const gc=document.getElementById('gameContainer');
+  rows.forEach(r=>{
+    const f=document.createElement('div');
+    f.className='clear-flash';
+    f.style.cssText=`top:${r*BLOCK}px;height:${BLOCK}px`;
+    gc.appendChild(f);
+    setTimeout(()=>f.remove(),300);
+  });
+}
+
+function showLevelUpMsg(text) {
+  const gc=document.getElementById('gameContainer');
+  const m=document.createElement('div');
+  m.className='level-up-msg'; m.textContent=text;
+  gc.appendChild(m);
+  setTimeout(()=>m.remove(),1000);
+}
+
+function drawBlock(c2d,x,y,type,alpha=1) {
+  if(!type) return;
+  const col=COLORS[type];
+  c2d.globalAlpha=alpha;
+  c2d.fillStyle='rgba(0,0,0,0.35)';
+  c2d.fillRect(x*BLOCK+2,y*BLOCK+2,BLOCK-2,BLOCK-2);
+  c2d.fillStyle=col;
+  c2d.fillRect(x*BLOCK+1,y*BLOCK+1,BLOCK-2,BLOCK-2);
+  c2d.fillStyle='rgba(255,255,255,0.22)';
+  c2d.fillRect(x*BLOCK+1,y*BLOCK+1,BLOCK-2,4);
+  c2d.fillRect(x*BLOCK+1,y*BLOCK+1,4,BLOCK-2);
+  // 和柄：菱形
+  c2d.strokeStyle='rgba(255,255,255,0.12)';
+  c2d.lineWidth=0.5;
+  const cx=x*BLOCK+BLOCK/2,cy=y*BLOCK+BLOCK/2;
+  c2d.beginPath();
+  c2d.moveTo(cx,cy-4);c2d.lineTo(cx+4,cy);c2d.lineTo(cx,cy+4);c2d.lineTo(cx-4,cy);
+  c2d.closePath();c2d.stroke();
+  c2d.globalAlpha=1;
+}
+
+function drawBoard() {
+  ctx.fillStyle='#050510';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle='rgba(255,215,0,0.04)';
+  ctx.lineWidth=0.5;
+  for(let r=0;r<ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*BLOCK);ctx.lineTo(canvas.width,r*BLOCK);ctx.stroke();}
+  for(let c=0;c<COLS;c++){ctx.beginPath();ctx.moveTo(c*BLOCK,0);ctx.lineTo(c*BLOCK,canvas.height);ctx.stroke();}
+  board.forEach((row,r)=>row.forEach((v,c)=>drawBlock(ctx,c,r,v)));
+  const gy=ghostY();
+  piece.shape.forEach((row,r)=>row.forEach((v,c)=>{if(v&&gy+r>=0)drawBlock(ctx,piece.x+c,gy+r,v,0.15);}));
+  piece.shape.forEach((row,r)=>row.forEach((v,c)=>{if(v)drawBlock(ctx,piece.x+c,piece.y+r,v);}));
+}
+
+function drawNext() {
+  nCtx.fillStyle='#050510';
+  nCtx.fillRect(0,0,nextCanvas.width,nextCanvas.height);
+  const s=nextPiece.shape;
+  const ox=Math.floor((5-s[0].length)/2),oy=Math.floor((4-s.length)/2);
+  s.forEach((row,r)=>row.forEach((v,c)=>{if(v)drawBlock(nCtx,c+ox,r+oy,v);}));
+}
+
+function updateUI() {
+  document.getElementById('scoreDisplay').textContent=score.toLocaleString();
+  document.getElementById('levelDisplay').textContent=level;
+  document.getElementById('linesDisplay').textContent=lines;
+  document.getElementById('hiScoreDisplay').textContent=hiScore.toLocaleString();
+}
+
+function updateRhythm(dt) {
+  rhythmTimer+=dt;
+  const beat=60000/(120+level*5);
+  if(rhythmTimer>=beat) {
+    rhythmTimer-=beat;
+    dancerIdx=(dancerIdx+1)%DANCER_POSES.length;
+    document.getElementById('dancerEmoji').textContent=DANCER_POSES[dancerIdx];
+    rhythmBeat=Math.max(0,rhythmBeat-2);
+  }
+  document.getElementById('rhythmFill').style.width=rhythmBeat+'%';
+}
+
+function gameLoop(ts) {
+  if(gameOver||paused) return;
+  const dt=ts-(lastTime||ts);
+  lastTime=ts;
+  dropCounter+=dt;
+  if(dropCounter>=dropInterval){
+    dropCounter=0;
+    if(isValid(piece,0,1)) piece.y++;
+    else lockPiece();
+  }
+  updateRhythm(dt);
+  drawBoard(); drawNext();
+  animFrame=requestAnimationFrame(gameLoop);
+}
+
+function triggerGameOver() {
+  gameOver=true;
+  cancelAnimationFrame(animFrame);
+  const o=document.createElement('div');
+  o.className='overlay';
+  o.innerHTML=`<div class="overlay-title">ゲームオーバー</div>
+<div class="overlay-sub">得点: ${score.toLocaleString()}<br>ライン: ${lines}<br>レベル: ${level}<br><br>${score>=hiScore?'🏆 ハイスコア更新！':`ハイスコア: ${hiScore.toLocaleString()}`}</div>
+<button class="start-btn" onclick="startGame()">もう一度踊る！</button>`;
+  document.getElementById('gameContainer').appendChild(o);
+}
+
+function startGame() {
+  document.querySelectorAll('.overlay').forEach(el=>el.remove());
+  board=createBoard();
+  score=lines=combo=dropCounter=rhythmBeat=rhythmTimer=0;
+  level=1; gameOver=paused=false;
+  dropInterval=1000; lastTime=null; dancerIdx=0;
+  piece=randomPiece(); nextPiece=randomPiece();
+  updateUI();
+  document.getElementById('comboDisplay').textContent='－';
+  document.getElementById('rhythmFill').style.width='0%';
+  cancelAnimationFrame(animFrame);
+  animFrame=requestAnimationFrame(gameLoop);
+}
+
+document.addEventListener('keydown',e=>{
+  if(gameOver) return;
+  if(e.key==='p'||e.key==='P'){paused=!paused;if(!paused){lastTime=null;animFrame=requestAnimationFrame(gameLoop);}return;}
+  if(paused) return;
+  if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key)) e.preventDefault();
+  switch(e.key){
+    case'ArrowLeft': if(isValid(piece,-1,0)) piece.x--; break;
+    case'ArrowRight': if(isValid(piece,1,0)) piece.x++; break;
+    case'ArrowDown':
+      if(isValid(piece,0,1)){piece.y++;score+=1;}else lockPiece();
+      dropCounter=0; break;
+    case'ArrowUp': case'z': case'Z': {
+      const r=rotate(piece.shape);
+      if(isValid(piece,0,0,r)) piece.shape=r;
+      else if(isValid(piece,1,0,r)){piece.x++;piece.shape=r;}
+      else if(isValid(piece,-1,0,r)){piece.x--;piece.shape=r;}
+      break;}
+    case' ':
+      while(isValid(piece,0,1)){piece.y++;score+=2;}
+      lockPiece(); dropCounter=0; break;
+  }
+  updateUI();
+});
+
+let tx,ty;
+canvas.addEventListener('touchstart',e=>{e.preventDefault();tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:false});
+canvas.addEventListener('touchend',e=>{
+  e.preventDefault();
+  if(tx==null) return;
+  const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  const ax=Math.abs(dx),ay=Math.abs(dy);
+  if(ax<10&&ay<10){const r=rotate(piece.shape);if(isValid(piece,0,0,r)) piece.shape=r;}
+  else if(ax>ay){if(dx>0&&isValid(piece,1,0)) piece.x++;else if(dx<0&&isValid(piece,-1,0)) piece.x--;}
+  else if(dy>30){while(isValid(piece,0,1)){piece.y++;score+=2;}lockPiece();dropCounter=0;}
+  tx=ty=null; updateUI();
+},{passive:false});
+
+createBgLanterns();
+document.getElementById('hiScoreDisplay').textContent=hiScore.toLocaleString();
+board=createBoard(); piece=randomPiece(); nextPiece=randomPiece();
+drawBoard(); drawNext();
+</script>
+</body>
+</html>
